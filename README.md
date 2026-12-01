@@ -42,3 +42,5 @@ The demo shows a support agent reading a ticket that contains a prompt injection
 Built with Claude as a coding assistant; design, review and threat model by Dan Fruman. This is an independent reference implementation, not production code.
 
 License: MIT
+
+This repository is a public reference implementation, not production code.
