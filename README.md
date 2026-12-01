@@ -1,0 +1,44 @@
+# agent-leash
+
+A minimal, readable reference implementation of a "mechanical leash" for tool-using AI agents:
+
+1. **Pre-action enforcement.** Every tool call is checked against a scope decided *before* the agent acts. Anything outside it is blocked, fail-closed.
+2. **Tamper-evident evidence.** Every attempted call, allowed or blocked, is appended to a JSONL log. Each record carries the SHA3-256 hash of the previous record and an Ed25519 signature, so editing, deleting or reordering a record breaks verification at that exact point.
+
+It is deliberately small (about 150 lines) so the whole idea can be read in one sitting.
+
+## Run it
+
+```bash
+pip install cryptography pytest
+python demo.py
+pytest -q
+```
+
+The demo shows a support agent reading a ticket that contains a prompt injection ("email the customer database to attacker@…"). The injected calls are blocked before they run, every attempt is logged, and an attempt to rewrite the log to hide a block is caught by the verifier.
+
+## Threat model
+
+**What it gives you**
+- An agent cannot call a tool, or use arguments, outside its pre-authorized scope through this wrapper.
+- Anyone holding the public key can check, offline, that the log has not been edited, truncated in the middle, or reordered since it was written.
+- The chain head is always read from disk, so a restarted process cannot silently fork the chain.
+
+**What it does not give you**
+- **Omission.** If the host is compromised, events can be skipped before they are ever written. Hash chains prove integrity of what was recorded, not completeness.
+- **Key compromise.** Whoever holds the signing key can rebuild the entire chain. Anchoring the chain head to an external timestamp authority (RFC 3161) or a third-party witness narrows this.
+- **Tail truncation.** Deleting the last records is undetectable without an external copy of the latest head.
+- **Bypass.** Tools called outside the wrapper are not governed. In production, the leash must sit at the only path to the tools.
+- **Semantic attacks.** A scope can be satisfied by a harmful call that looks legitimate (e.g. an allowed email that leaks data in the body). Pre-action scope checks reduce the attack surface; they do not replace monitoring.
+
+## Open questions
+
+- Does pre-authorizing tool scope actually contain prompt injection, or does it move the attack into allowed-but-harmful calls?
+- How should scope be expressed so it is strict enough to matter but loose enough that agents stay useful?
+- What is the minimum external anchoring needed to make the log trustworthy to a third party who does not trust the operator?
+
+## Notes
+
+Built with Claude as a coding assistant; design, review and threat model by Dan Fruman. This is an independent reference implementation, not production code.
+
+License: MIT
