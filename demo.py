@@ -3,13 +3,14 @@
 Run:  python demo.py
 """
 
+import os
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from agent_leash import EvidenceLog, Leash, Scope, ScopeViolation, verify
 
-LOG = Path("evidence.jsonl")
+LOG = Path(os.environ.get("AGENT_LEASH_LOG", "evidence.jsonl"))
 LOG.unlink(missing_ok=True)
 
 # --- Tools the agent could, in principle, reach -------------------------------
@@ -38,7 +39,10 @@ scope = Scope(
     }
 )
 
-key = Ed25519PrivateKey.generate()
+# In Kubernetes the signing key comes from a Secret mounted as a file; locally a fresh key is generated.
+key_file = os.environ.get("AGENT_LEASH_KEY_FILE")
+key = (Ed25519PrivateKey.from_private_bytes(bytes.fromhex(Path(key_file).read_text().strip()))
+       if key_file else Ed25519PrivateKey.generate())
 leash = Leash(scope, EvidenceLog(LOG, key), tools)
 
 # --- A (simulated) agent that obeys the injected text -------------------------

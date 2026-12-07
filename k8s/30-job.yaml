@@ -1,0 +1,54 @@
+# Runs the demo once. The signing key is mounted read-only from a Secret
+# (created by the setup script, never committed to git).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agent-leash-demo
+  namespace: agent-leash
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: agent-leash
+    spec:
+      serviceAccountName: agent-leash
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: demo
+          image: agent-leash-demo:0.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AGENT_LEASH_KEY_FILE
+              value: /var/run/agent-leash/signing.key
+            - name: AGENT_LEASH_LOG
+              value: /data/evidence.jsonl
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+          volumeMounts:
+            - name: signing-key
+              mountPath: /var/run/agent-leash
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: signing-key
+          secret:
+            secretName: agent-leash-signing-key
+            defaultMode: 0440
+        - name: data
+          emptyDir: {}

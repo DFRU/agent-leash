@@ -15,7 +15,21 @@ python demo.py
 pytest -q
 ```
 
-The demo shows a support agent reading a ticket that contains a prompt injection ("email the customer database to attacker@…"). The injected calls are blocked before they run, every attempt is logged, and an attempt to rewrite the log to hide a block is caught by the verifier.
+The demo shows a support agent reading a ticket that contains a prompt injection ("email the customer database to attacker@Ã¢â‚¬Â¦"). The injected calls are blocked before they run, every attempt is logged, and an attempt to rewrite the log to hide a block is caught by the verifier.
+
+## Run it on Kubernetes
+
+`k8s/` runs the demo as a Job on a local kind cluster (`kind create cluster --config k8s/kind-config.yaml`, then Calico for NetworkPolicy enforcement), locked down so the agent has as little as possible:
+
+| Control | Manifest | Verified by |
+|---|---|---|
+| Namespace enforces the `restricted` Pod Security Standard (non-root, no privilege escalation, all capabilities dropped, seccomp) | `00-namespace.yaml` | A privileged probe pod is rejected |
+| Dedicated ServiceAccount with no RBAC permissions and no API token mounted | `10-serviceaccount.yaml` | `kubectl auth can-i` returns `no` for Secrets and pods |
+| Default-deny NetworkPolicy, no ingress or egress | `20-networkpolicy.yaml` | An in-namespace probe cannot reach the internet (PASS with Calico; a control pod outside the namespace can still reach the internet) |
+| Ed25519 signing key held in a Secret, mounted read-only (0440, group-readable by the agent's user only), never in the image or git | `30-job.yaml` | Image inspected for key material |
+| Read-only root filesystem; the evidence log is written to an `emptyDir` | `30-job.yaml` | Job completes and verifies its log |
+
+The signing-key Secret is created from 32 random bytes at setup time and is not committed.
 
 ## Threat model
 
